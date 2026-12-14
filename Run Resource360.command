@@ -8,14 +8,16 @@ mkdir -p "$LOGDIR"
 
 export PATH="$HOME/.local/node/bin:/Applications/Postgres.app/Contents/Versions/latest/bin:$PATH"
 
-# 1. PostgreSQL
-if ! pg_isready -q -h localhost; then
+# 1. PostgreSQL (not needed when backend/.env says DB_BACKEND=mongo: the data is in MongoDB Atlas)
+if grep -q '^DB_BACKEND=mongo' "$ROOT/backend/.env" 2>/dev/null; then
+  echo "Database: MongoDB Atlas (DB_BACKEND=mongo) - skipping local PostgreSQL"
+elif ! pg_isready -q -h localhost; then
   echo "Starting PostgreSQL..."
   PGDATA="$(ls -d "$HOME"/Library/Application\ Support/Postgres/var-* 2>/dev/null | tail -1)"
   pg_ctl -D "$PGDATA" -l "$LOGDIR/postgres.log" start >/dev/null
   for i in {1..20}; do pg_isready -q -h localhost && break; sleep 1; done
 fi
-pg_isready -h localhost || { echo "PostgreSQL failed to start. See $LOGDIR/postgres.log"; read -n 1 -s -r -p "Press any key to close"; exit 1; }
+grep -q '^DB_BACKEND=mongo' "$ROOT/backend/.env" 2>/dev/null || pg_isready -h localhost || { echo "PostgreSQL failed to start. See $LOGDIR/postgres.log"; read -n 1 -s -r -p "Press any key to close"; exit 1; }
 
 # 2. Backend
 cd "$ROOT/backend"

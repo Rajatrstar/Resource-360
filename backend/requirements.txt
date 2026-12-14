@@ -10,3 +10,4 @@ pandas==2.2.3
 pytest==8.3.4
 httpx==0.28.1
 alembic==1.14.0
+pymongo[srv]==4.20.3
