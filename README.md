@@ -9,6 +9,9 @@ Resource capacity, allocation and utilization management platform. This reposito
 - openpyxl Excel migration preview/commit
 - HMAC-signed JWT authentication, PBKDF2 password hashing and server-side role checks
 
+## Database
+Data can live in PostgreSQL / Azure SQL (`DB_BACKEND=sql`) or MongoDB Atlas (`DB_BACKEND=mongo`), with no code change. See [docs/DATABASE_BACKENDS.md](docs/DATABASE_BACKENDS.md) for how it works and how to switch.
+
 ## Local setup
 
 ### 1. PostgreSQL

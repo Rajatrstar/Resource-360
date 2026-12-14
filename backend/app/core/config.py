@@ -2,7 +2,15 @@ from datetime import date
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
+    # Which database holds the data: "sql" (PostgreSQL / Azure SQL via DATABASE_URL) or "mongo" (MongoDB Atlas via
+    # MONGODB_URI). See docs/DATABASE_BACKENDS.md. Switching needs no code change: copy the data with db_copy.py.
+    db_backend: str = "sql"
     database_url: str = "postgresql+psycopg://resource360:resource360@localhost:5432/resource360"
+    mongodb_uri: str = ""
+    mongodb_db: str = "resource360"
+    # MongoDB mode only: the time zone timestamps are stored in. PostgreSQL stored the app's UTC timestamps as local
+    # time in its TimeZone setting (Asia/Kolkata); the MongoDB working copy does the same so old and new rows agree.
+    db_timezone: str = "Asia/Kolkata"
     jwt_secret: str = "CHANGE_ME_IN_ENVIRONMENT"
     access_token_minutes: int = 60
     cors_origins: str = "http://localhost:5173"
