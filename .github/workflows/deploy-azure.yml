@@ -1,0 +1,62 @@
+# Builds the React frontend, bundles it into the FastAPI backend, and deploys both to one Azure App Service (Linux,
+# Python) on every push to main. Run it by hand from the Actions tab with "Run workflow".
+#
+# One-time setup in GitHub (Settings > Secrets and variables > Actions):
+#   Variable AZURE_WEBAPP_NAME             the App Service name, e.g. resource360
+#   Secret   AZURE_WEBAPP_PUBLISH_PROFILE  App Service > Overview > Download publish profile (paste the whole file)
+# One-time setup in the App Service (Settings > Configuration):
+#   Startup command: python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+#   App settings:    SCM_DO_BUILD_DURING_DEPLOYMENT=true, plus DATABASE_URL / DB_BACKEND / MONGODB_URI, JWT_SECRET
+name: Deploy to Azure App Service
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Bundle frontend into backend/static
+        run: |
+          rm -rf backend/static
+          cp -r frontend/dist backend/static
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check the backend imports and serves the frontend
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt
+          python -c "from app.main import app; from fastapi.testclient import TestClient; c = TestClient(app); assert c.get('/').status_code == 200 and '<div id=\"root\">' in c.get('/').text; assert c.get('/api/health').status_code == 200"
+        env:
+          DATABASE_URL: sqlite://
+
+      # App Service installs requirements.txt itself (SCM_DO_BUILD_DURING_DEPLOYMENT=true), so only the source is sent.
+      - name: Deploy to Azure
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: backend

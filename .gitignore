@@ -12,6 +12,8 @@ __pycache__/
 # Node / build
 node_modules/
 dist/
+# Built frontend copied in by the Azure deploy pipeline (not committed)
+backend/static/
 
 # Local data and import reports
 *.db
