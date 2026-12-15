@@ -1,5 +1,7 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from pathlib import Path
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api.routes import router
@@ -22,3 +24,18 @@ app.include_router(planner_router)
 app.include_router(master_data_router)
 app.include_router(resources_router)
 app.include_router(reports_router)
+
+# ---- Built frontend (production) ----
+# On Azure App Service the deploy pipeline copies the React build (frontend/dist) into backend/static, so one site
+# serves both the UI and the API on the same URL. Locally there is no backend/static and the Vite dev server serves
+# the UI as before. Registered last, so every /api route (and /docs, /openapi.json) is matched first.
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+if (STATIC_DIR / "index.html").is_file():
+    @app.get("/{path:path}", include_in_schema=False)
+    def frontend(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not Found")
+        file = (STATIC_DIR / path).resolve()
+        if path and file.is_file() and file.is_relative_to(STATIC_DIR):
+            return FileResponse(file)
+        return FileResponse(STATIC_DIR / "index.html")  # client-side pages all load the single-page app
