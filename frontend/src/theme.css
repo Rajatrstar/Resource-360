@@ -1,0 +1,61 @@
+/* ------------------------------------------------------------------
+   Light / dark theme (hand-written part)
+
+   - The active theme is the data-theme attribute on <html> ("light" | "dark").
+     It is set before first paint by the small script in index.html, then kept in sync by useTheme() in main.jsx.
+   - theme.generated.css holds the dark colour overrides for every rule in style.css.
+     Regenerate it after editing style.css:
+         python scripts/gen_dark_theme.py frontend/src/style.css frontend/src/theme.generated.css
+   - This file holds everything that is not a straight colour remap.
+------------------------------------------------------------------- */
+
+[data-theme="light"]{color-scheme:light}
+[data-theme="dark"]{color-scheme:dark;color:#dbe3f0;background:#0e1521}
+
+/* Short cross-fade while the user toggles (class is added/removed by useTheme) */
+.theme-anim,.theme-anim *{transition:background-color .2s ease,color .2s ease,border-color .2s ease,fill .2s ease,stroke .2s ease!important}
+
+/* Theme toggle button */
+.theme-toggle{display:inline-grid;place-items:center}
+.theme-toggle:focus-visible{outline:2px solid #7195d4;outline-offset:1px}
+.login-theme{position:fixed;top:16px;right:16px;z-index:5;background:#fff;border:1px solid #dfe6ef;color:#40516a;width:38px;height:38px;padding:0;border-radius:10px;box-shadow:0 2px 8px #15294a12}
+.login-theme:hover{background:#f4f7fc}
+[data-theme="dark"] .login-theme{background:#19212e;border-color:#37404d;color:#c9d3e3;box-shadow:none}
+[data-theme="dark"] .login-theme:hover{background:#202b3d}
+
+/* Text fields that style.css leaves unpainted would otherwise use the browser's neutral grey.
+   :where() keeps this at zero specificity, so every explicit rule in style.css / theme.generated.css still wins. */
+[data-theme="dark"] :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,textarea){background-color:#141c2a}
+[data-theme="dark"] .search input,[data-theme="dark"] .week-picker input,[data-theme="dark"] .rp-msearch input{background-color:transparent}
+[data-theme="dark"] .login{background:radial-gradient(circle at 15% 20%,#1b2c4a,transparent 38%),#0e1521}
+
+/* Native form details */
+[data-theme="dark"] ::placeholder{color:#6f7f98;opacity:1}
+[data-theme="dark"] ::selection{background:#315fb788}
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(.8)}
+[data-theme="dark"] input:disabled{color:#8493ab}
+
+/* Dark surfaces that the colour remap leaves too close to the page / to each other */
+[data-theme="dark"] .rp-seg button.on{background:#315fb7;color:#fff}
+[data-theme="dark"] .rp-table th{background:#1f2c44}
+[data-theme="dark"] .rp-table th.past{background:#2a3a57}
+[data-theme="dark"] .modal{box-shadow:0 24px 70px #000000aa}
+[data-theme="dark"] .modal-bg{background:#05080fb3}
+[data-theme="dark"] .toast,[data-theme="dark"] .ptoast{box-shadow:0 12px 36px #00000080}
+[data-theme="dark"] .login-card{box-shadow:0 18px 60px #00000070}
+
+/* Charts (recharts) */
+[data-theme="dark"] .recharts-cartesian-axis-tick-value,
+[data-theme="dark"] .recharts-legend-item-text,
+[data-theme="dark"] .recharts-text{fill:#9fb0c8!important;color:#9fb0c8!important}
+[data-theme="dark"] .recharts-cartesian-grid line,
+[data-theme="dark"] .recharts-cartesian-axis-line,
+[data-theme="dark"] [stroke="#e6ebf2"]{stroke:#2b374c}
+[data-theme="dark"] [stroke="#17243a"]{stroke:#9db6e6}
+[data-theme="dark"] [fill="#dce6f8"],
+[data-theme="dark"] [fill="#cfdcf5"]{fill:#2c3d5e}
+[data-theme="dark"] .recharts-default-tooltip{background:#1b2740!important;border-color:#33425e!important}
+[data-theme="dark"] .recharts-tooltip-label,
+[data-theme="dark"] .recharts-tooltip-item{color:#dbe3f0!important}
+[data-theme="dark"] .recharts-tooltip-cursor{fill:#ffffff12;stroke:#ffffff12}
+[data-theme="dark"] .recharts-bar-rectangle:hover path{filter:brightness(1.15)}
