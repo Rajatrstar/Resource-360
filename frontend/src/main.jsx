@@ -24,10 +24,12 @@ return <div className="app"><aside className="sidebar"><div className="brand"><d
 function Metric({label,value,sub,alert}){return <div className="metric"><span>{label}</span><strong className={alert?'red':''}>{value}</strong><small>{sub}</small></div>}
 // Bench: no planned hours this week on any project. Anyone working on a client project, Innergy, HRMS or rSTAR is excluded.
 const benchGroup=d=>{const c=(d.client||'').trim().toLowerCase();return c==='innergy'?'Innergy':c==='hrms'?'HRMS':c==='rstar'?'rSTAR':'Client'};
-const onBench=x=>!x.details.some(d=>d.planned_hours>0);
+// Resources never counted as bench, by resource id (user decision, 16 Dec 2026).
+const BENCH_NOT_COUNTED={228:'Puneet Gandhi'};
+const onBench=x=>!(x.resource_id in BENCH_NOT_COUNTED)&&!x.details.some(d=>d.planned_hours>0);
 // How many people each group removes from the bench (a person working for two groups counts in both).
 const benchExcluded=rows=>{const c={Client:0,Innergy:0,HRMS:0,rSTAR:0};rows.forEach(x=>new Set(x.details.filter(d=>d.planned_hours>0).map(benchGroup)).forEach(g=>c[g]++));return c};
-const benchNote=e=>`Excluded: ${e.Client} on client projects · ${e.Innergy} Innergy · ${e.HRMS} HRMS · ${e.rSTAR} rSTAR`;
+const benchNote=e=>`Excluded: ${e.Client} on client projects · ${e.Innergy} Innergy · ${e.HRMS} HRMS · ${e.rSTAR} rSTAR · not counted: ${Object.values(BENCH_NOT_COUNTED).join(', ')}`;
 function heatClass(p){return p===0?'h0':p<50?'h1':p<80?'h2':p<=100?'h3':'h4'}
 // Project start/end for a weekly row: earliest start and latest end across the person's projects that week
 function projectRange(details){const starts=details.map(d=>d.project_start).filter(Boolean).sort(),ends=details.map(d=>d.project_end).filter(Boolean).sort();const n=new Set(details.map(d=>d.project)).size;return {start:starts[0]||null,end:ends[ends.length-1]||null,n,missingStart:starts.length<details.length,missingEnd:ends.length<details.length}}
