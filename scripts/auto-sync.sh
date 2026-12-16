@@ -1,11 +1,10 @@
 #!/bin/bash
 # Auto-sync: commit local changes and push them to the developer branch on GitHub.
-# Run every 2 minutes by the launchd agent ~/Library/LaunchAgents/com.resource360.autosync.plist.
+# Run every 2 minutes by "Run Resource360.command" while the app is open (and once more when it is closed).
 # It does nothing unless the developer branch is checked out and there are changes, and it never commits
 # during a merge, rebase or conflict. Files ignored by .gitignore (backend/.env with the database password,
 # node_modules, dist) are never committed.
-#   Pause:  launchctl unload ~/Library/LaunchAgents/com.resource360.autosync.plist
-#   Resume: launchctl load   ~/Library/LaunchAgents/com.resource360.autosync.plist
+#   Pause:  close the Run Resource360 window, or check out another branch.
 #   Log:    ~/Library/Logs/resource360-autosync.log
 
 BRANCH="harjot-rstar"
