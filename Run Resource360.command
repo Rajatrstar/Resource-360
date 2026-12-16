@@ -36,21 +36,15 @@ if ! lsof -ti :5173 >/dev/null; then
   FRONT_PID=$!
 fi
 
-# 4. Auto-sync: every 2 minutes, commit local changes and push them to GitHub (branch harjot-rstar only).
-#    See scripts/auto-sync.sh. Log: ~/Library/Logs/resource360-autosync.log
-( while true; do bash "$ROOT/scripts/auto-sync.sh" >>"$HOME/Library/Logs/resource360-autosync.log" 2>&1; sleep 120; done ) &
-SYNC_PID=$!
-
 cleanup() {
   echo; echo "Stopping Resource360..."
-  kill "$SYNC_PID" 2>/dev/null; bash "$ROOT/scripts/auto-sync.sh" >>"$HOME/Library/Logs/resource360-autosync.log" 2>&1  # last sync on close
   [ -n "$BACK_PID" ] && kill "$BACK_PID" 2>/dev/null
   [ -n "$FRONT_PID" ] && pkill -P "$FRONT_PID" 2>/dev/null; [ -n "$FRONT_PID" ] && kill "$FRONT_PID" 2>/dev/null
   exit 0
 }
 trap cleanup INT TERM HUP
 
-# 5. Wait until ready, then open browser
+# 4. Wait until ready, then open browser
 for i in {1..30}; do
   curl -s -o /dev/null localhost:8000/docs && curl -s -o /dev/null localhost:5173 && break
   sleep 1
@@ -60,6 +54,5 @@ open http://localhost:5173
 echo
 echo "Resource360 is running at http://localhost:5173  (API docs: http://localhost:8000/docs)"
 echo "Logs: $LOGDIR"
-echo "Auto-sync: local changes are committed and pushed to GitHub (harjot-rstar) every 2 minutes."
 echo "Press Ctrl+C or close this window to stop."
 wait
