@@ -11,7 +11,7 @@ def main():
     if not args.commit:
         print('PREVIEW ONLY: rerun with --commit after reviewing the report.'); return
     from datetime import date
-    from sqlalchemy import select
+    from sqlalchemy import select, or_
     from app.db import Base, engine, SessionLocal
     from app.models import Role, Client, Project, Resource, ResourceProjectAssignment, ContractualAllocationCommitment, WeeklyPlannedAllocation
     Base.metadata.create_all(engine)
@@ -28,7 +28,8 @@ def main():
                 continue
             client=db.scalar(select(Client).where(Client.name==row['client']))
             if not client: client=Client(name=row['client'],source_name=row['client_source']); db.add(client); db.flush()
-            project=db.scalar(select(Project).where(Project.client_id==client.id,Project.name==row['project']))
+            # Also match the original spreadsheet name, so a project renamed in the app is reused, not imported again.
+            project=db.scalars(select(Project).where(Project.client_id==client.id,or_(Project.name==row['project'],*([Project.source_name==row['project_source']] if row['project_source'] else []))).order_by(Project.id)).first()
             if not project: project=Project(client_id=client.id,name=row['project'],source_name=row['project_source'],status=row['status'],start_date=date.fromisoformat(row['project_start']) if row['project_start'] else None,end_date=date.fromisoformat(row['project_end']) if row['project_end'] else None); db.add(project); db.flush()
             employee=row['employee'] or f"Unresolved source row {row['source_row']}"
             norm=normalize(employee).casefold()

@@ -54,7 +54,8 @@ def heatmap(week_start: date, db: Session = Depends(get_db), user: User = Depend
             act=db.scalar(select(WeeklyActualHours).where(WeeklyActualHours.assignment_id==a.id,WeeklyActualHours.week_start==week_start))
             if plan: plans.append((plan.hours,a.billable_classification))
             if act: actuals.append((act.hours,act.billable_classification or a.billable_classification))
-            if plan or act: details.append({"assignment_id":a.id,"project":p.name if p else "Unknown","planned_hours":plan.hours if plan else 0,"actual_hours":act.hours if act else 0,"classification":a.billable_classification,"project_start":p.start_date if p else None,"project_end":p.end_date if p else None,
+            cl=db.get(Client,p.client_id) if p else None
+            if plan or act: details.append({"assignment_id":a.id,"project":p.name if p else "Unknown","client":cl.name if cl else None,"planned_hours":plan.hours if plan else 0,"actual_hours":act.hours if act else 0,"classification":a.billable_classification,"project_start":p.start_date if p else None,"project_end":p.end_date if p else None,
                 "past_project_end":bool(plan and plan.hours and p and p.end_date and week_start>p.end_date)})
         c=calculate_weekly_capacity(plans,actuals,r.weekly_capacity_hours)
         rows.append({"resource_id":r.id,"resource":r.employee_name,"role":r.primary_role,"planned_hours":c.planned_hours,"planned_pct":round(c.planned_pct,1),"actual_hours":c.actual_hours,"actual_pct":round(c.actual_pct,1),"available_hours":c.available_hours,"over_allocation_hours":c.over_allocation_hours,"details":details})
@@ -98,7 +99,8 @@ def availability(start: date, days: int = Query(30, ge=7, le=366), overall: bool
                 active=[wk for wk,h in zip(weeks,a_hours) if h]
                 end_date=p.end_date if p else None
                 past=[wk for wk in active if end_date and wk>end_date]
-                details.append({"assignment_id":a.id,"project":p.name if p else "Unknown","planned_hours":sum(a_hours),"classification":a.billable_classification,"first_week":active[0],"last_week":active[-1],
+                cl=db.get(Client,p.client_id) if p else None
+                details.append({"assignment_id":a.id,"project":p.name if p else "Unknown","client":cl.name if cl else None,"planned_hours":sum(a_hours),"classification":a.billable_classification,"first_week":active[0],"last_week":active[-1],
                     "project_start":p.start_date if p else None,"project_end":end_date,"past_project_end_weeks":len(past),"past_project_end_hours":sum(h for wk,h in zip(weeks,a_hours) if h and end_date and wk>end_date)})
         for wk in weeks:
             plans=[(hours[(a.id,wk)],a.billable_classification) for a in assignments if (a.id,wk) in hours]

@@ -51,6 +51,21 @@ function toQuery(f,key){
   return ps.toString();
 }
 
+// Complete data export: every Client, Project, Resource, Assignment and weekly allocation record in one workbook.
+// Organization-wide roles only (the backend enforces this; portfolio-scoped users never see the button).
+function CompleteExport({api,token}){
+  const [busy,setBusy]=useState(false);const [msg,setMsg]=useState(null);
+  async function run(){setBusy(true);setMsg(null);const t0=Date.now();try{
+    const r=await fetch(`${api}/api/exports/resource360/complete`,{headers:{Authorization:`Bearer ${token}`}});
+    if(!r.ok){let d=null;try{d=await r.json()}catch{}throw new Error((d&&typeof d.detail==='string'&&d.detail)||`Export failed (${r.status})`)}
+    const blob=await r.blob();const cd=r.headers.get('Content-Disposition')||'';const name=(cd.match(/filename="([^"]+)"/)||[])[1]||'Resource360_Complete_Data_Export.xlsx';
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    setMsg({ok:true,text:`Downloaded ${name} (${(blob.size/1024).toFixed(0)} KB, ${((Date.now()-t0)/1000).toFixed(1)}s).`})
+  }catch(e){setMsg({ok:false,text:e.message})}finally{setBusy(false)}}
+  return <div className="rp-export"><div><b>Complete data export</b><span className="muted">All clients, projects, resources, assignments and every weekly allocation (past and future), plus master data, in one Excel workbook. Not limited by any filter.</span></div>
+    <button className="primary" disabled={busy} onClick={run}><FileSpreadsheet size={15}/> {busy?'Preparing export…':'Export Complete Data'}</button>
+    {msg&&<span className={msg.ok?'rp-export-ok':'rp-export-err'} role="status">{msg.text}</span>}</div>}
+
 export default function Reports({api,token,navigate}){
   const call=useMemo(()=>makeCall(api,token),[api,token]);
   const [cat,setCat]=useState(null);const [err,setErr]=useState(null);const [open,setOpen]=useState(null);
@@ -62,7 +77,8 @@ export default function Reports({api,token,navigate}){
   const last=lsGet('last_run',{});
   return <div className="rp">
     <div className="rp-intro"><p className="muted">Standard resource, project and capacity reports, calculated from the same weekly allocation data as the Heat Map and Allocation Planner. Every report can be filtered and downloaded as Excel or CSV.</p>
-      {cat.scoped&&<p className="rp-scope"><Lock size={13}/> Reports are limited to your project portfolio.</p>}</div>
+      {cat.scoped&&<p className="rp-scope"><Lock size={13}/> Reports are limited to your project portfolio.</p>}
+      {!cat.scoped&&<CompleteExport api={api} token={token}/>}</div>
     {groups.map(g=><section key={g} className="rp-group"><h3>{g} Reports</h3><div className="rp-cards">
       {cat.reports.filter(r=>r.category===g).map(r=><button key={r.key} className={'rp-card'+(r.available?'':' disabled')} disabled={!r.available} onClick={()=>setOpen(r.key)}>
         <div className="rp-card-top"><span className="rp-code">{r.code}</span>{!r.available&&<span className="rp-soon">Phase 2</span>}</div>
