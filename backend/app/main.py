@@ -10,6 +10,7 @@ from app.api.master_data import router as master_data_router
 from app.api.resources import router as resources_router
 from app.api.reports import router as reports_router
 from app.api.exports import router as exports_router
+from app.api.bench import router as bench_router
 from app.db import Base, engine
 import app.models
 
@@ -26,6 +27,7 @@ app.include_router(master_data_router)
 app.include_router(resources_router)
 app.include_router(reports_router)
 app.include_router(exports_router)
+app.include_router(bench_router)
 
 # ---- Built frontend (production) ----
 # On Azure App Service the deploy pipeline copies the React build (frontend/dist) into backend/static, so one site
