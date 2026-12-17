@@ -320,3 +320,10 @@ def test_dated_bench_exclusion_applies_to_weekly_and_monthly():
         return {x['resource'] for x in client.get('/api/heatmap', params={'week_start': week}, headers=h()).json()['resources'] if x['bench_excluded']}
     assert excluded('2026-11-23') == {'Puneet Jayee', 'Puneet Gandhi'}
     assert excluded('2026-11-30') == {'Puneet Gandhi'}
+
+
+def test_aashish_kumar_is_never_on_bench():
+    assign('Aashish Kumar', 'jan31'); assign('Aashish Soam', 'jan31')         # only the exact name is left out
+    assert set(bench('2027-02', 'full')) == {'Aashish Soam'}
+    rows = client.get('/api/heatmap', params={'week_start': '2027-02-01'}, headers=h()).json()['resources']
+    assert {x['resource']: x['bench_excluded'] for x in rows} == {'Aashish Kumar': True, 'Aashish Soam': False}

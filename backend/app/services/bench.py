@@ -34,6 +34,7 @@ INTERNAL_CLIENTS = {"rstar"}                 # client names (lower case) whose p
 # People left out of bench, weekly and monthly, by employee name (lower case): None = always, a date = only before it.
 BENCH_EXCLUSIONS = {
     "puneet gandhi": None,                          # user decision, 16 Dec 2026
+    "aashish kumar": None,                          # user decision, 17 Dec 2026: fully allocated to Agoda
     "puneet jayee": date(2026, 11, 30),             # user decision, 17 Dec 2026: committed to El Paso, which starts that day
     "yashodhan kothari": date(2026, 11, 30),        # user decision, 17 Dec 2026: Cash Valve-CR3.1, then El Paso
 }
