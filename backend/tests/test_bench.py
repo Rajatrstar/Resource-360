@@ -289,3 +289,22 @@ def test_weekly_heat_map_uses_the_week_of_any_date():
         r = client.get('/api/heatmap', params={'week_start': day}, headers=h()).json()
         assert r['week_start'] == '2026-11-23' and r['resources'][0]['planned_hours'] == 40
     assert client.get('/api/heatmap', params={'week_start': '2026-11-30'}, headers=h()).json()['resources'][0]['planned_hours'] == 0
+
+
+def test_weekly_views_leave_out_people_not_employed_that_week():
+    """Before joining, after leaving or once inactive a person is not available; weeks with planned hours stay visible."""
+    person('Joins', date_of_joining=D(2026, 12, 16)); person('Left', employment_status='On Notice', date_of_exit=D(2026, 11, 27))
+    assign('Resigned', 'long', end=D(2026, 11, 27), hours=40)
+    db = SessionLocal()
+    try:
+        r = db.get(Resource, IDS['Resigned']); r.employment_status, r.active = 'Inactive', False; db.commit()
+    finally:
+        db.close()
+
+    def names(path, **params):
+        return {x['resource'] for x in client.get(path, params=params, headers=h()).json()['resources']}
+    assert names('/api/heatmap', week_start='2026-11-23') == {'Left', 'Resigned'}
+    assert names('/api/heatmap', week_start='2026-12-07') == set()
+    assert names('/api/heatmap', week_start='2026-12-14') == {'Joins'}
+    assert names('/api/availability', start='2026-11-30', days=7) == set()
+    assert names('/api/availability', start='2026-11-23', days=30) == {'Joins', 'Left', 'Resigned'}

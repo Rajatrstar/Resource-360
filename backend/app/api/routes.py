@@ -42,6 +42,12 @@ def require_in_horizon(d: date):
         raise HTTPException(422, f"Date is outside the planning horizon ({horizon.first_week().isoformat()} to {horizon.end_date().isoformat()})")
 
 
+def employed_between(r: Resource, start: date, end: date) -> bool:
+    """Current employee (Active / On Notice) for at least one day of [start, end], by joining and exit date."""
+    return (r.employment_status or "Active") in ("Active", "On Notice") and (r.date_of_joining is None or r.date_of_joining<=end) \
+        and (r.date_of_exit is None or r.date_of_exit>=start)
+
+
 @router.get('/heatmap')
 def heatmap(week_start: date, db: Session = Depends(get_db), user: User = Depends(current_user)):
     require_in_horizon(week_start)
@@ -59,6 +65,8 @@ def heatmap(week_start: date, db: Session = Depends(get_db), user: User = Depend
             cl=db.get(Client,p.client_id) if p else None
             if plan or act: details.append({"assignment_id":a.id,"project":p.name if p else "Unknown","client":cl.name if cl else None,"planned_hours":plan.hours if plan else 0,"actual_hours":act.hours if act else 0,"classification":a.billable_classification,"project_start":p.start_date if p else None,"project_end":p.end_date if p else None,
                 "past_project_end":bool(plan and plan.hours and p and p.end_date and week_start>p.end_date)})
+        # Not yet joined, already left or inactive: not available, so not bench. Weeks with recorded hours stay visible.
+        if not any(h for h,_ in plans+actuals) and not employed_between(r,week_start,week_start+timedelta(days=6)): continue
         c=calculate_weekly_capacity(plans,actuals,r.weekly_capacity_hours)
         rows.append({"resource_id":r.id,"resource":r.employee_name,"role":r.primary_role,"planned_hours":c.planned_hours,"planned_pct":round(c.planned_pct,1),"actual_hours":c.actual_hours,"actual_pct":round(c.actual_pct,1),"available_hours":c.available_hours,"over_allocation_hours":c.over_allocation_hours,"details":details})
     return {"week_start":week_start,"resources":rows}
@@ -108,6 +116,7 @@ def availability(start: date, days: int = Query(30, ge=7, le=366), overall: bool
             plans=[(hours[(a.id,wk)],a.billable_classification) for a in assignments if (a.id,wk) in hours]
             c=calculate_weekly_capacity(plans,[],cap)
             week_rows.append({"week_start":wk,"planned_hours":c.planned_hours,"planned_pct":round(c.planned_pct,1),"available_hours":c.available_hours,"over_allocation_hours":c.over_allocation_hours})
+        if not details and not employed_between(r,weeks[0],weeks[-1]+timedelta(days=6)): continue
         capacity_hours=cap*len(weeks)
         planned=sum(x["planned_hours"] for x in week_rows)
         first_available=next((x["week_start"] for x in week_rows if x["available_hours"]>0),None)
