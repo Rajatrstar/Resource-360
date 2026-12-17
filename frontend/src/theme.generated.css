@@ -241,3 +241,15 @@
 [data-theme="dark"] .rp-st.roll{background:#2a1d3e;color:#b5a7d8}
 [data-theme="dark"] .rp-more{border-top:1px solid #373e47}
 [data-theme="dark"] .rp-notes{color:#aeb6c2}
+[data-theme="dark"] select:disabled{background:#262b32;color:#a0a9b6}
+[data-theme="dark"] .rp-export{background:#1a263c;border:1px solid #2e3e56}
+[data-theme="dark"] .rp-export-ok{color:#b8ebcf}
+[data-theme="dark"] .rp-export-err{color:#df9da2}
+[data-theme="dark"] .bench-btn{border:1px solid #363f4c;background:#19212e;color:#d0d9e7}
+[data-theme="dark"] .bench-btn b{background:#242b36;color:#9bb3df}
+[data-theme="dark"] .bench-btn:hover{background:#202a38}
+[data-theme="dark"] .bench-btn.active{background:#315fb7;border-color:#315fb7;color:white}
+[data-theme="dark"] .bench-btn.active b{background:#19212e;color:#9bb3df}
+[data-theme="dark"] .metric-btn:hover{border-color:#315fb7}
+[data-theme="dark"] .metric-btn:focus-visible{outline:2px solid #315fb7;outline-offset:2px}
+[data-theme="dark"] .metric-btn.active{border-color:#315fb7}
