@@ -49,12 +49,12 @@ def person(name, **kw):
         db.close()
 
 
-def assign(name, project, start=D(2026, 1, 1), end=None, billing='Billable', pct=100, status='Active', commitments=None, hours=None, **kw):
+def assign(name, project, start=D(2026, 1, 1), end=None, billing='Billable', pct=100, status='Active', commitments=None, hours=None, role='Dev', **kw):
     if name not in IDS:
         person(name)
     db = SessionLocal()
     try:
-        a = RPA(resource_id=IDS[name], project_id=IDS[project], role_name='Dev', billable_classification=billing, lifecycle_status=status,
+        a = RPA(resource_id=IDS[name], project_id=IDS[project], role_name=role, billable_classification=billing, lifecycle_status=status,
                 start_date=start, end_date=end, **kw)
         db.add(a); db.flush()
         for p, f, t in commitments or [(pct, None, None)]:
@@ -65,6 +65,12 @@ def assign(name, project, start=D(2026, 1, 1), end=None, billing='Billable', pct
         return a.id
     finally:
         db.close()
+
+
+def was_billable(*names):
+    """A finished billable project in the past: only people with one on record are counted."""
+    for n in names:
+        assign(n, 'long', end=D(2026, 1, 30), role='Earlier role')
 
 
 def h(email='rm@t.local'):
@@ -116,9 +122,20 @@ def test_internal_and_non_billable_work_does_not_qualify():
     assign('IntB', 'internal', billing='Billable')
     assign('NonB', 'long', billing='Non-Billable')
     assign('NbP', 'nbproject')
+    assert bench('2027-01', 'full') == {}                # nobody here has a billable client project on record
+    was_billable('Int', 'IntB', 'NonB', 'NbP')
     assert set(bench('2027-01', 'full')) == {'Int', 'IntB', 'NonB', 'NbP'}
     row = bench('2027-01', 'full')['Int']
-    assert row['last_project'] is None and row['bench_from'] is None
+    assert row['last_project'] == 'long' and row['bench_from'] == '2026-01-31'
+
+
+def test_people_with_no_billable_project_on_record_are_not_counted():
+    assign('HR', 'internal', billing='Non-Billable'); person('NewJoiner'); assign('Ann', 'jan31')
+    assign('Future', 'long', start=D(2027, 3, 1))                             # planned work is on record
+    s = client.get('/api/bench/monthly-summary', headers=h()).json()
+    assert (s['employees_considered'], s['never_billable']) == (2, 2)
+    row = bench('2027-02', 'full')
+    assert set(row) == {'Ann', 'Future'} and row['Future']['last_project'] is None and row['Future']['next_project'] == 'long'
 
 
 def test_internal_work_after_a_billable_project_does_not_hide_bench():
@@ -133,6 +150,7 @@ def test_zero_percent_cancelled_and_empty_allocations_do_not_qualify():
     assign('Empty', 'long', pct=None)
     assign('Hours', 'long', pct=None, hours=20)
     assign('Open', 'open')
+    was_billable('Canc', 'Empty')
     assert where('Zero', '2026-12') is None and bench('2027-01', 'full')['Zero']['bench_from'] == '2027-01-01'
     assert set(bench('2027-01', 'full')) == {'Zero', 'Canc', 'Empty'}
 
@@ -164,11 +182,13 @@ def test_back_to_back_projects_leave_no_gap():
 def test_puneet_gandhi_and_former_employees_are_excluded():
     person('Puneet Gandhi'); person('Free'); person('Notice', employment_status='On Notice')
     person('Gone', employment_status='Separated', active=False); person('Off', employment_status='Inactive', active=False)
+    was_billable('Puneet Gandhi', 'Free', 'Notice', 'Gone', 'Off')
     assert set(bench('2027-01', 'full')) == {'Free', 'Notice'}
 
 
 def test_joining_and_exit_dates_limit_bench():
     person('New', date_of_joining=D(2027, 1, 11)); person('Leaver', employment_status='On Notice', date_of_exit=D(2027, 1, 20))
+    was_billable('New', 'Leaver')
     assert [where('New', m) for m in ('2026-12', '2027-01', '2027-02')] == [None, 'partial', 'full']
     assert [where('Leaver', m) for m in ('2026-12', '2027-01', '2027-02')] == ['full', 'partial', None]
 
@@ -184,7 +204,7 @@ def test_project_end_date_change():
 
 
 def test_assignment_creation_and_release():
-    person('Ann')
+    was_billable('Ann')
     assert where('Ann', '2027-02') == 'full'
     r = client.post('/api/assignments', headers=h(), json={'resource_id': IDS['Ann'], 'project_id': IDS['long'], 'role_name': 'Dev', 'commitment_pct': 100,
                     'billable_classification': 'Billable', 'start_date': '2026-12-01', 'end_date': '2027-12-31'})
@@ -198,7 +218,7 @@ def test_assignment_creation_and_release():
 
 
 def test_employment_status_change():
-    rid = person('Ann')
+    was_billable('Ann'); rid = IDS['Ann']
     assert where('Ann', '2027-02') == 'full'
     db = SessionLocal()
     try:
@@ -210,7 +230,7 @@ def test_employment_status_change():
 
 # ---------- API ----------
 def test_summary_reconciles_with_details_for_every_month():
-    assign('Ann', 'jan31'); assign('Ben', 'jan15'); assign('Cal', 'long'); assign('Dee', 'internal', billing='Non-Billable')
+    assign('Ann', 'jan31'); assign('Ben', 'jan15'); assign('Cal', 'long'); assign('Dee', 'internal', billing='Non-Billable'); was_billable('Dee')
     assign('Eve', 'jan15'); assign('Eve', 'long', start=D(2027, 2, 15))
     s = client.get('/api/bench/monthly-summary', params={'start': '2026-01', 'months': 36}, headers=h()).json()
     assert len(s['months']) == 24 and (s['months'][0]['month'], s['months'][-1]['month']) == ('2026-01', '2027-12')
@@ -237,8 +257,10 @@ def test_details_show_resource_master_profile():
         d, s1, s2 = Designation(name='Developer'), Skill(name='Azure'), Skill(name='Python'); db.add_all([d, s1, s2]); db.flush()
         r = Resource(employee_name='Ann', normalized_name='ann', employee_id='EMP1', designation_id=d.id); db.add(r); db.flush()
         db.add_all([ResourceSkill(resource_id=r.id, skill_id=s1.id), ResourceSkill(resource_id=r.id, skill_id=s2.id, is_primary=True)]); db.commit()
+        IDS['Ann'] = r.id
     finally:
         db.close()
+    was_billable('Ann')
     row = bench('2027-02', 'full')['Ann']
     assert (row['employee_id'], row['designation'], row['skills']) == ('EMP1', 'Developer', ['Python', 'Azure'])
 

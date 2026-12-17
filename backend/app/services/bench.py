@@ -14,6 +14,9 @@ Bench here means "not on a billable client project", day by day:
 - A month is judged on its working days (Mon-Fri), so a gap that is only a weekend is not bench:
     full    = no working day of the month is covered
     partial = some working days are covered and some are not
+- Only people with a qualifying allocation on record, past or planned, are counted: HR, administration, leadership and
+  anyone else who has only ever done internal / non-billable work is left out (user decision, 17 Dec 2026) and reported
+  as `never_billable`. A new joiner therefore appears once a billable assignment is entered.
 - Employees: Active / On Notice only. Days before joining or after a (planned) exit are not bench days.
 This differs from the weekly Bench card on purpose: that one means "no planned hours on anything".
 """
@@ -168,6 +171,9 @@ class BenchCalculator:
             p = self.projects.get(a.project_id)
             client = self.clients.get(p.client_id) if p else None
             self.stretches[a.resource_id] += covers(a, p, client, commitments[a.id], a.id in with_hours)
+        everyone = self.resources
+        self.resources = [r for r in everyone if self.stretches[r.id]]
+        self.never_billable = len(everyone) - len(self.resources)
 
     def month(self, first: date) -> list[tuple]:
         """[(resource, classification)] for everyone on bench in the month; each employee appears once."""
@@ -186,7 +192,8 @@ class BenchCalculator:
             types = [c["type"] for _, c in self.month(first)]
             rows.append({"month": month_key(first), "label": first.strftime("%B %Y"), "full": types.count("full"),
                          "partial": types.count("partial"), "current": month_key(first) == month_key(today)})
-        return {"months": rows, "employees_considered": len(self.resources), "scoped": self.scoped,
+        return {"months": rows, "employees_considered": len(self.resources), "never_billable": self.never_billable,
+                "scoped": self.scoped,
                 "first_month": month_key(first_month()), "last_month": month_key(last_month()),
                 "current_month": month_key(today)}
 
