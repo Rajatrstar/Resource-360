@@ -31,7 +31,12 @@ from app.services import planning_horizon as horizon
 from app.services.reports import CURRENT_EMPLOYMENT, portfolio_project_ids
 
 INTERNAL_CLIENTS = {"rstar"}                 # client names (lower case) whose projects are internal work
-NEVER_ON_BENCH = {"puneet gandhi"}           # normalized employee names left out of every count and list (user decision)
+# People left out of bench, weekly and monthly, by employee name (lower case): None = always, a date = only before it.
+BENCH_EXCLUSIONS = {
+    "puneet gandhi": None,                          # user decision, 16 Dec 2026
+    "puneet jayee": date(2026, 11, 30),             # user decision, 17 Dec 2026: committed to El Paso, which starts that day
+    "yashodhan kothari": date(2026, 11, 30),        # user decision, 17 Dec 2026: Cash Valve-CR3.1, then El Paso
+}
 ONE_DAY = timedelta(days=1)
 
 
@@ -41,6 +46,12 @@ class Cover:
     start: date
     end: date
     project: Project
+
+
+def bench_excluded(resource, day: date) -> bool:
+    """True when the employee must not be shown as bench on that day, whatever the plan says."""
+    name = " ".join((resource.employee_name or "").lower().split())
+    return name in BENCH_EXCLUSIONS and (BENCH_EXCLUSIONS[name] is None or day < BENCH_EXCLUSIONS[name])
 
 
 # ---------------------------------------------------------------- months
@@ -128,7 +139,7 @@ def classify(resource, stretches: list[Cover], first: date):
     days = month_days(first)
     employed = [d for d in days if (resource.date_of_joining is None or d >= resource.date_of_joining)
                 and (resource.date_of_exit is None or d <= resource.date_of_exit)]
-    free = [d for d in employed if not any(c.start <= d <= c.end for c in stretches)]
+    free = [d for d in employed if not any(c.start <= d <= c.end for c in stretches) and not bench_excluded(resource, d)]
     if not free:
         return None
     before = [c for c in stretches if c.end < free[0]]
@@ -164,7 +175,7 @@ class BenchCalculator:
                                               if a.project_id in scope and (a.lifecycle_status or "Active") != "Cancelled"}
         self.resources = [r for r in db.scalars(select(Resource).order_by(Resource.employee_name)).all()
                           if (r.employment_status or "Active") in CURRENT_EMPLOYMENT and r.active is not False
-                          and " ".join((r.employee_name or "").lower().split()) not in NEVER_ON_BENCH
+                          and not bench_excluded(r, date.max)
                           and (visible is None or r.id in visible)]
         self.stretches = defaultdict(list)
         for a in assignments:

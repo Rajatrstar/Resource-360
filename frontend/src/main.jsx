@@ -28,12 +28,11 @@ return onClick?<button type="button" className={active?'metric metric-btn active
 // Bench: no planned hours this week on any project. Anyone working on a client project or an rSTAR internal project
 // (Delivery, HR, TA, Operations, Client Engagement, Admin, IT Support, Marketing, ISO, Innergy, HRMS) is excluded.
 const benchGroup=d=>(d.client||'').trim().toLowerCase()==='rstar'?'rSTAR':'Client';
-// Resources never counted as bench, by resource id (user decision, 16 Dec 2026).
-const BENCH_NOT_COUNTED={228:'Puneet Gandhi'};
-const onBench=x=>!(x.resource_id in BENCH_NOT_COUNTED)&&!x.details.some(d=>d.planned_hours>0);
+// People left out of bench by decision are flagged by the backend (BENCH_EXCLUSIONS in app/services/bench.py).
+const onBench=x=>!x.bench_excluded&&!x.details.some(d=>d.planned_hours>0);
 // How many people each group removes from the bench (a person working for two groups counts in both).
-const benchExcluded=rows=>{const c={Client:0,rSTAR:0};rows.forEach(x=>new Set(x.details.filter(d=>d.planned_hours>0).map(benchGroup)).forEach(g=>c[g]++));return c};
-const benchNote=e=>`Excluded: ${e.Client} on client projects · ${e.rSTAR} on rSTAR internal projects · not counted: ${Object.values(BENCH_NOT_COUNTED).join(', ')}`;
+const benchExcluded=rows=>{const c={Client:0,rSTAR:0};rows.forEach(x=>new Set(x.details.filter(d=>d.planned_hours>0).map(benchGroup)).forEach(g=>c[g]++));c.names=rows.filter(x=>x.bench_excluded&&!x.details.some(d=>d.planned_hours>0)).map(x=>x.resource);return c};
+const benchNote=e=>`Excluded: ${e.Client} on client projects · ${e.rSTAR} on rSTAR internal projects${e.names.length?` · not counted: ${e.names.join(', ')}`:''}`;
 function heatClass(p){return p===0?'h0':p<50?'h1':p<80?'h2':p<=100?'h3':'h4'}
 // Project start/end for a weekly row: earliest start and latest end across the person's projects that week
 function projectRange(details){const starts=details.map(d=>d.project_start).filter(Boolean).sort(),ends=details.map(d=>d.project_end).filter(Boolean).sort();const n=new Set(details.map(d=>d.project)).size;return {start:starts[0]||null,end:ends[ends.length-1]||null,n,missingStart:starts.length<details.length,missingEnd:ends.length<details.length}}

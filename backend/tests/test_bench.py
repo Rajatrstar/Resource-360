@@ -308,3 +308,15 @@ def test_weekly_views_leave_out_people_not_employed_that_week():
     assert names('/api/heatmap', week_start='2026-12-14') == {'Joins'}
     assert names('/api/availability', start='2026-11-30', days=7) == set()
     assert names('/api/availability', start='2026-11-23', days=30) == {'Joins', 'Left', 'Resigned'}
+
+
+def test_dated_bench_exclusion_applies_to_weekly_and_monthly():
+    """Puneet Jayee is left out of bench before 30 Nov 2026 only; afterwards the real assignments decide."""
+    assign('Puneet Jayee', 'jan15', start=D(2026, 11, 30)); person('Puneet Gandhi'); assign('Ann', 'jan15', start=D(2026, 11, 30))
+    assert [where('Puneet Jayee', m) for m in ('2026-10', '2026-11', '2026-12', '2027-01', '2027-02')] == [None, None, None, 'partial', 'full']
+    assert where('Ann', '2026-10') == 'full'
+
+    def excluded(week):
+        return {x['resource'] for x in client.get('/api/heatmap', params={'week_start': week}, headers=h()).json()['resources'] if x['bench_excluded']}
+    assert excluded('2026-11-23') == {'Puneet Jayee', 'Puneet Gandhi'}
+    assert excluded('2026-11-30') == {'Puneet Gandhi'}

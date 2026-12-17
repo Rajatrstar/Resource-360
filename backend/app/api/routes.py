@@ -8,6 +8,7 @@ from app.models import Resource, Client, Project, ResourceProjectAssignment, Wee
 from app.services.calculations import calculate_weekly_capacity
 from app.services import planning_horizon as horizon
 from app.services.allocation_rules import week_start_of
+from app.services.bench import bench_excluded
 from app.core.security import current_user, require_roles, verify_password, create_access_token, assert_allocation_editor
 from pydantic import BaseModel, Field
 import json
@@ -68,7 +69,7 @@ def heatmap(week_start: date, db: Session = Depends(get_db), user: User = Depend
         # Not yet joined, already left or inactive: not available, so not bench. Weeks with recorded hours stay visible.
         if not any(h for h,_ in plans+actuals) and not employed_between(r,week_start,week_start+timedelta(days=6)): continue
         c=calculate_weekly_capacity(plans,actuals,r.weekly_capacity_hours)
-        rows.append({"resource_id":r.id,"resource":r.employee_name,"role":r.primary_role,"planned_hours":c.planned_hours,"planned_pct":round(c.planned_pct,1),"actual_hours":c.actual_hours,"actual_pct":round(c.actual_pct,1),"available_hours":c.available_hours,"over_allocation_hours":c.over_allocation_hours,"details":details})
+        rows.append({"resource_id":r.id,"resource":r.employee_name,"role":r.primary_role,"planned_hours":c.planned_hours,"planned_pct":round(c.planned_pct,1),"actual_hours":c.actual_hours,"actual_pct":round(c.actual_pct,1),"available_hours":c.available_hours,"over_allocation_hours":c.over_allocation_hours,"bench_excluded":bench_excluded(r,week_start),"details":details})
     return {"week_start":week_start,"resources":rows}
 
 @router.get('/availability')
