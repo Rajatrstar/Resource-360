@@ -280,3 +280,12 @@ def test_weekly_heat_map_is_unchanged():
     assign('Ann', 'internal', billing='Non-Billable', hours=40)
     row = client.get('/api/heatmap', params={'week_start': '2026-11-23'}, headers=h()).json()['resources'][0]
     assert (row['planned_hours'], row['planned_pct'], row['available_hours']) == (40, 100, 0)
+
+
+def test_weekly_heat_map_uses_the_week_of_any_date():
+    """A mid-week date used to match no stored plan, so everyone looked like bench."""
+    assign('Ann', 'long', hours=40)
+    for day in ('2026-11-23', '2026-11-26', '2026-11-29'):                     # Mon, Thu, Sun
+        r = client.get('/api/heatmap', params={'week_start': day}, headers=h()).json()
+        assert r['week_start'] == '2026-11-23' and r['resources'][0]['planned_hours'] == 40
+    assert client.get('/api/heatmap', params={'week_start': '2026-11-30'}, headers=h()).json()['resources'][0]['planned_hours'] == 0

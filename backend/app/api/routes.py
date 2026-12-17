@@ -7,6 +7,7 @@ from app.db import get_db
 from app.models import Resource, Client, Project, ResourceProjectAssignment, WeeklyPlannedAllocation, WeeklyActualHours, User, AuditLog, UserPortfolioAccess
 from app.services.calculations import calculate_weekly_capacity
 from app.services import planning_horizon as horizon
+from app.services.allocation_rules import week_start_of
 from app.core.security import current_user, require_roles, verify_password, create_access_token, assert_allocation_editor
 from pydantic import BaseModel, Field
 import json
@@ -44,6 +45,7 @@ def require_in_horizon(d: date):
 @router.get('/heatmap')
 def heatmap(week_start: date, db: Session = Depends(get_db), user: User = Depends(current_user)):
     require_in_horizon(week_start)
+    week_start=week_start_of(week_start)  # plans are stored per Monday: any date shows the week it falls in
     rows=[]
     for r in db.scalars(select(Resource).order_by(Resource.employee_name)).all():
         assignments=db.scalars(select(ResourceProjectAssignment).where(ResourceProjectAssignment.resource_id==r.id)).all()
