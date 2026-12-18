@@ -194,7 +194,7 @@ return <Modal title="Delete employee profile" sub={`${d.name} · ${d.employee_id
 :<div className="form-error"><AlertTriangle size={15}/><div><b>Deletion is blocked.</b><ul>{dep.blocking_reasons.map((x,i)=><li key={i}>{x}</li>)}</ul>{dep.recommendation}</div></div>}<Errors err={err}/></Modal>}
 
 // ---------- Skill / Designation masters ----------
-function MasterList({kind,meta,call,close}){const isSkill=kind==='skills';const [rows,setRows]=useState(null);const [err,setErr]=useState(null);const [form,setForm]=useState({name:'',category:'',description:'',job_family:'',level:''});const [edit,setEdit]=useState(null);const [busy,setBusy]=useState(false);
+function MasterList({kind,meta,call,close}){const isSkill=kind==='skills';const [view,setView]=useState('skills');const [mq,setMq]=useState('');const [rows,setRows]=useState(null);const [err,setErr]=useState(null);const [form,setForm]=useState({name:'',category:'',description:'',job_family:'',level:''});const [edit,setEdit]=useState(null);const [busy,setBusy]=useState(false);
 const load=()=>call(`/api/${kind}`).then(setRows).catch(setErr);useEffect(()=>{load()},[]);
 const run=async fn=>{setBusy(true);setErr(null);try{await fn();await load()}catch(e){setErr(e)}finally{setBusy(false)}};
 const body=x=>isSkill?{name:x.name.trim(),category:x.category||null,description:x.description||null}:{name:x.name.trim(),job_family:x.job_family||null,level:x.level||null,description:x.description||null};
@@ -203,13 +203,31 @@ const save=()=>run(()=>call(`/api/${kind}/${edit.id}`,{method:'PUT',body:JSON.st
 const deactivate=r=>{if(window.confirm(`Deactivate "${r.name}"?\n\n${r.employees} employee(s) keep it; it can no longer be newly assigned. Nothing is deleted.`))run(()=>call(`/api/${kind}/${r.id}/deactivate`,{method:'POST'}))};
 const reactivate=r=>run(()=>call(`/api/${kind}/${r.id}`,{method:'PUT',body:JSON.stringify({active:true})}));
 const opts=isSkill?meta.skill_categories:meta.job_families;const key=isSkill?'category':'job_family';
+const shown=rows&&mq.trim()?rows.filter(r=>(r.name||'').toLowerCase().includes(mq.trim().toLowerCase())):rows;
 return <Modal title={isSkill?'Skill master':'Designation master'} sub={`Configurable ${isSkill?'skills':'designations'} · deactivate instead of delete`} close={close} wide footer={<button className="primary" onClick={close}>Done</button>}>
+{isSkill&&<div className="skill-add"><div className="segmented" role="group" aria-label="Skill master view">{[['skills','Skills'],['employees','Employee skill sets']].map(([k,l])=><button key={k} className={view===k?'seg active':'seg'} aria-pressed={view===k} onClick={()=>setView(k)}>{l}</button>)}</div></div>}
+{view==='employees'?<EmployeeSkillSets call={call}/>:<>
 <div className="skill-add"><input placeholder={isSkill?'New skill name':'New designation name'} value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} maxLength={120}/>
 <select value={form[key]} onChange={e=>setForm(f=>({...f,[key]:e.target.value}))}><option value="">{isSkill?'Category':'Job family'}</option>{opts.map(x=><option key={x}>{x}</option>)}</select>
 {!isSkill&&<input placeholder="Level (e.g. L3)" value={form.level} onChange={e=>setForm(f=>({...f,level:e.target.value}))} maxLength={40}/>}
 <input placeholder="Description" value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))}/><button className="primary" disabled={busy||!form.name.trim()} onClick={create}><Plus size={13}/> Add</button></div>
-<Errors err={err}/>{!rows?<p className="muted">Loading…</p>:<table className="sub-table"><thead><tr><th>NAME</th><th>{isSkill?'CATEGORY':'JOB FAMILY'}</th>{!isSkill&&<th>LEVEL</th>}<th>DESCRIPTION</th><th className="pc-num">EMPLOYEES</th><th>STATUS</th><th/></tr></thead><tbody>{rows.map(r=>edit&&edit.id===r.id?
+{rows&&rows.length>10&&<div className="skill-add"><input placeholder={isSkill?'Search skills…':'Search designations…'} value={mq} onChange={e=>setMq(e.target.value)} aria-label="Search"/><span className="muted small">{shown.length} of {rows.length}</span></div>}
+<Errors err={err}/>{!rows?<p className="muted">Loading…</p>:<table className="sub-table"><thead><tr><th>NAME</th><th>{isSkill?'CATEGORY':'JOB FAMILY'}</th>{!isSkill&&<th>LEVEL</th>}<th>DESCRIPTION</th><th className="pc-num">EMPLOYEES</th><th>STATUS</th><th/></tr></thead><tbody>{shown.map(r=>edit&&edit.id===r.id?
 <tr key={r.id}><td><input value={edit.name} onChange={e=>setEdit(x=>({...x,name:e.target.value}))}/></td><td><select value={edit[key]||''} onChange={e=>setEdit(x=>({...x,[key]:e.target.value}))}><option value="">—</option>{opts.map(x=><option key={x}>{x}</option>)}</select></td>{!isSkill&&<td><input className="tiny" value={edit.level||''} onChange={e=>setEdit(x=>({...x,level:e.target.value}))}/></td>}<td><input value={edit.description||''} onChange={e=>setEdit(x=>({...x,description:e.target.value}))}/></td><td className="num">{r.employees}</td><td/><td><button className="link-btn inline" disabled={busy} onClick={save}>Save</button> <button className="link-btn inline" onClick={()=>setEdit(null)}>Cancel</button></td></tr>
 :<tr key={r.id} className={r.active?'':'closed-row'}><td><b>{r.name}</b></td><td>{r[key]||'—'}</td>{!isSkill&&<td>{r.level||'—'}</td>}<td className="ellip wide">{r.description||'—'}</td><td className="num">{r.employees}</td><td>{r.active?<span className="chip chip-active">Active</span>:<span className="chip chip-muted">Inactive</span>}</td>
 <td><button className="link-btn inline" onClick={()=>setEdit({...r})}>Edit</button> {r.active?<button className="link-btn inline" onClick={()=>deactivate(r)}>Deactivate</button>:<button className="link-btn inline" onClick={()=>reactivate(r)}>Reactivate</button>}</td></tr>)}</tbody></table>}
-{rows&&!rows.length&&<p className="muted">None yet — add the first one above.</p>}</Modal>}
+{rows&&!rows.length&&<p className="muted">None yet — add the first one above.</p>}</>}</Modal>}
+
+// Every employee's skill set, read from the employee-skill links (resource_skills). Search matches name, ID or skill.
+function EmployeeSkillSets({call}){const [rows,setRows]=useState(null);const [err,setErr]=useState(null);const [q,setQ]=useState('');const [all,setAll]=useState(false);
+useEffect(()=>{call('/api/resources').then(setRows).catch(setErr)},[]);
+const t=q.trim().toLowerCase();
+const list=(rows||[]).filter(r=>(all||r.skills.length)&&(!t||[r.name,r.employee_id,...r.skills.map(s=>s.name)].some(x=>(x||'').toLowerCase().includes(t))));
+const withSkills=(rows||[]).filter(r=>r.skills.length).length;
+return <><div className="skill-add"><input placeholder="Search employee, ID or skill…" value={q} onChange={e=>setQ(e.target.value)} aria-label="Search employee skill sets"/>
+<label className="muted small"><input type="checkbox" checked={all} onChange={e=>setAll(e.target.checked)}/> Include employees with no skills</label>
+{rows&&<span className="muted small">{list.length} shown · {withSkills} of {rows.length} employees have skills recorded</span>}</div>
+<Errors err={err}/>{!rows?<p className="muted">Loading…</p>:<table className="sub-table"><thead><tr><th>EMPLOYEE ID</th><th>EMPLOYEE NAME</th><th>DESIGNATION</th><th className="pc-num">NO. OF SKILLS</th><th>SKILL SET</th></tr></thead>
+<tbody>{list.map(r=><tr key={r.id} className={r.employment_status==='Separated'?'closed-row':''}><td>{r.employee_id||'—'}</td><td><b>{r.name}</b></td><td>{r.designation||'—'}</td><td className="num">{r.skills.length}</td>
+<td className="skill-set">{r.skills.length?r.skills.map(s=><span key={s.skill_id} className={'chip '+(s.is_primary?'chip-active':t&&(s.name||'').toLowerCase().includes(t)?'chip-bill':'chip-muted')}>{s.name}</span>):<span className="muted">—</span>}</td></tr>)}</tbody></table>}
+{rows&&!list.length&&<p className="muted">No employees match.</p>}</>}
